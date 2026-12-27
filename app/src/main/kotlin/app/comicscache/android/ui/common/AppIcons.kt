@@ -25,6 +25,12 @@ object AppIcons {
         "M4,6H2v14c0,1.1 0.9,2 2,2h14v-2H4V6zM20,2H8C6.9,2 6,2.9 6,4v12c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V4C22,2.9 21.1,2 20,2zM20,12l-2.5,-1.5L15,12V4h5V12z",
     )
 
+    val Bookmark = icon("Bookmark", "M17,3H7C5.9,3 5.01,3.9 5.01,5L5,21l7,-3 7,3V5C19,3.9 18.1,3 17,3z")
+
+    val BookmarkEmpty = icon("BookmarkEmpty", "M17,3H7C5.9,3 5.01,3.9 5.01,5L5,21l7,-3 7,3V5C19,3.9 18.1,3 17,3zM17,18l-5,-2.18L7,18V5h10V18z")
+
+    val Marks = icon("Marks", "M3,18h12v-2H3V18zM3,6v2h18V6H3zM3,13h18v-2H3V13z")
+
     val Phone = icon(
         "OnPhone",
         "M17,1.01L7,1C5.9,1 5,1.9 5,3v18c0,1.1 0.9,2 2,2h10c1.1,0 2,-0.9 2,-2V3C19,1.9 18.1,1.01 17,1.01zM17,19H7V5h10V19zM16,13h-3V8h-2v5H8l4,4L16,13z",

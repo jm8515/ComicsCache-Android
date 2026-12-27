@@ -6,6 +6,7 @@ ComicsCache is a reader for your own comic, manga and eBook library. It connects
 • Pages curl over like paper as you swipe, or flip, or slide.
 • Pinch and double-tap zoom, fit to screen or to width, full screen reading.
 • EPUB and MOBI open in a text reader with a text size slider.
+• Bookmark pages and places, and highlight passages of EPUB and MOBI books in four colours, with notes. They are kept on your server.
 • Tablet mode: turned sideways, comics show two facing pages like an open book.
 • Your place is saved to the server as you read, and the next book in the series is offered at the end.
 

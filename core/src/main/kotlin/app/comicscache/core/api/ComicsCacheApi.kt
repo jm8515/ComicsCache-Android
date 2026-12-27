@@ -1,5 +1,6 @@
 package app.comicscache.core.api
 
+import app.comicscache.core.reading.Spot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -201,6 +202,37 @@ class ComicsCacheApi(
     suspend fun clearProgress(bookId: Long) { json("DELETE", "books/$bookId/progress") }
     suspend fun markSeriesRead(id: Long) { json("POST", "series/$id/read") }
     suspend fun markSeriesUnread(id: Long) { json("POST", "series/$id/unread") }
+
+    // ------------------------------------------------------------ bookmarks and highlights
+
+    /** The signed-in person's bookmarks and highlights in one book, in reading order. Servers before them answer 404. */
+    suspend fun bookAnnotations(bookId: Long): List<Annotation> = get<Annotations>("books/$bookId/annotations").items
+
+    /** Those of every book, newest first. [kind] is "bookmark", "highlight" or empty for both. */
+    suspend fun annotations(page: Int = 0, size: Int = 50, kind: String = "", q: String = ""): Page<Annotation> =
+        get("annotations", mapOf("page" to page, "size" to size, "kind" to kind, "q" to q))
+
+    suspend fun addBookmark(bookId: Long, page: Int, at: Spot = Spot(0, 0)): Annotation =
+        post("books/$bookId/annotations", buildJsonObject {
+            put("kind", "bookmark"); put("page", page); put("start_block", at.block); put("start_char", at.char)
+        })
+
+    suspend fun addHighlight(bookId: Long, chapter: Int, start: Spot, end: Spot, color: String, note: String = ""): Annotation =
+        post("books/$bookId/annotations", buildJsonObject {
+            put("kind", "highlight"); put("page", chapter)
+            put("start_block", start.block); put("start_char", start.char)
+            put("end_block", end.block); put("end_char", end.char)
+            put("color", color); put("note", note)
+        })
+
+    /** Changes the note or the colour; what is null stays as it is. */
+    suspend fun changeAnnotation(id: Long, note: String? = null, color: String? = null): Annotation =
+        typed(serializer(), "PATCH", "annotations/$id", body = buildJsonObject {
+            if (note != null) put("note", note)
+            if (color != null) put("color", color)
+        })
+
+    suspend fun deleteAnnotation(id: Long) { json("DELETE", "annotations/$id") }
 
     // ------------------------------------------------------------ editing and curation
 

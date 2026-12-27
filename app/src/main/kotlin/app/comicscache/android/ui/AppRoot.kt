@@ -80,7 +80,9 @@ class Nav(val controller: NavHostController) {
     }
     fun series(id: Long) = go("series/$id")
     fun book(id: Long) = go("book/$id")
-    fun read(source: ReadSource, key: String) = go("read/${source.name.lowercase()}/${Uri.encode(key)}")
+
+    /** Opens a book, at one of its bookmarks or highlights when [mark] is given. */
+    fun read(source: ReadSource, key: String, mark: Long = 0) = go("read/${source.name.lowercase()}/${Uri.encode(key)}?mark=$mark")
 
     /** Opens the next book in place of the current reader, so Back returns to where reading began. */
     fun readInstead(source: ReadSource, key: String) {
@@ -196,6 +198,7 @@ private fun SignedInApp(graph: AppGraph, c: Connection) {
                     ArcScreen(it.arguments!!.getLong("id"))
                 }
                 composable("account") { AccountScreen() }
+                composable("bookmarks") { BookmarksScreen() }
                 composable("manage/apikeys") { ApiKeysScreen() }
                 composable("manage/jobs") { JobsScreen() }
                 composable("manage/wanted") { WantedScreen() }
@@ -217,9 +220,9 @@ private fun SignedInApp(graph: AppGraph, c: Connection) {
 }
 
 private fun NavGraphBuilder.readerRoute(c: Connection?) {
-    composable("read/{source}/{key}") {
+    composable("read/{source}/{key}?mark={mark}", listOf(navArgument("mark") { type = NavType.LongType; defaultValue = 0L })) {
         val source = ReadSource.entries.firstOrNull { s -> s.name.equals(it.arguments?.getString("source"), ignoreCase = true) } ?: ReadSource.PHONE
-        ReaderScreen(source, Uri.decode(it.arguments?.getString("key").orEmpty()), c)
+        ReaderScreen(source, Uri.decode(it.arguments?.getString("key").orEmpty()), c, it.arguments?.getLong("mark") ?: 0)
     }
 }
 

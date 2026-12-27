@@ -163,6 +163,36 @@ data class BookCard(
         }
 }
 
+/** A place in a book someone marked for themselves: a bookmark, or highlighted words in a text book. */
+@Serializable
+data class Annotation(
+    val id: Long = 0,
+    @SerialName("book_id") val bookId: Long = 0,
+    /** "bookmark" or "highlight". */
+    val kind: String = "bookmark",
+    /** The page of a comic or the chapter of a text book, from 0. */
+    val page: Int = 0,
+    @SerialName("start_block") val startBlock: Int = 0,
+    @SerialName("start_char") val startChar: Int = 0,
+    @SerialName("end_block") val endBlock: Int = 0,
+    @SerialName("end_char") val endChar: Int = 0,
+    /** The highlighted words, or the first words at a bookmark in a text book. */
+    val quote: String = "",
+    val note: String = "",
+    val color: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+    // Only in the list of every book's:
+    @SerialName("book_title") val bookTitle: String = "",
+    @SerialName("book_number") val bookNumber: String = "",
+    @SerialName("is_text") val isText: Boolean = false,
+    @SerialName("series_name") val seriesName: String = "",
+) {
+    val isHighlight: Boolean get() = kind == "highlight"
+}
+
+@Serializable
+data class Annotations(val items: List<Annotation> = emptyList())
+
 @Serializable
 data class Adjacent(val previous: BookCard? = null, val next: BookCard? = null)
 

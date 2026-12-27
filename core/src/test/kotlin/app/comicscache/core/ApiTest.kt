@@ -4,6 +4,7 @@ import app.comicscache.core.api.ApiException
 import app.comicscache.core.api.Block
 import app.comicscache.core.api.ComicsCacheApi
 import app.comicscache.core.api.ReaderKind
+import app.comicscache.core.reading.Spot
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -104,6 +105,36 @@ class ApiTest {
         assertEquals("android", body["device"]!!.jsonPrimitive.content)
         reply("null")
         assertNull(api.progress(7))
+    }
+
+    @Test
+    fun bookmarksAndHighlightsAreSent() = runBlocking {
+        fun sent() = server.takeRequest().let { it.method + " " + it.path to it.body.readUtf8() }
+        reply("""{"items":[{"id":3,"book_id":7,"kind":"highlight","page":1,"start_block":2,"start_char":4,"end_block":2,"end_char":9,"quote":"night","note":"","color":"blue"}]}""")
+        val a = api.bookAnnotations(7).single()
+        assertTrue(a.isHighlight)
+        assertEquals("night", a.quote)
+        assertEquals("GET /api/v2/books/7/annotations", sent().first)
+
+        reply("""{"id":4,"kind":"bookmark","page":5}""")
+        assertEquals(5, api.addBookmark(7, 5).page)
+        assertEquals("POST /api/v2/books/7/annotations" to """{"kind":"bookmark","page":5,"start_block":0,"start_char":0}""", sent())
+
+        reply("""{"id":5,"kind":"highlight"}""")
+        api.addHighlight(7, 1, Spot(2, 4), Spot(3, 1), "pink", "why?")
+        assertEquals("""{"kind":"highlight","page":1,"start_block":2,"start_char":4,"end_block":3,"end_char":1,"color":"pink","note":"why?"}""", sent().second)
+
+        reply("""{"id":5,"kind":"highlight","color":"green"}""")
+        api.changeAnnotation(5, color = "green")
+        assertEquals("PATCH /api/v2/annotations/5" to """{"color":"green"}""", sent())
+
+        reply("")
+        api.deleteAnnotation(5)
+        assertEquals("DELETE /api/v2/annotations/5", sent().first)
+
+        reply("""{"items":[{"id":5,"is_text":true,"series_name":"Novels","book_title":"Orbit"}],"total":1,"page":0,"size":50,"pages":1}""")
+        assertEquals("Novels", api.annotations(kind = "highlight", q = "deep blue").items.single().seriesName)
+        assertEquals("GET /api/v2/annotations?page=0&size=50&kind=highlight&q=deep%20blue", sent().first)
     }
 
     @Test

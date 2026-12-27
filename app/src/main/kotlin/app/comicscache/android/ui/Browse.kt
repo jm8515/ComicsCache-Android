@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.comicscache.android.ui.common.AppIcons
 import app.comicscache.android.ui.common.Choice
 import app.comicscache.android.ui.common.Cover
 import app.comicscache.android.ui.common.ItemRow
@@ -139,6 +140,7 @@ fun HomeScreen() {
     Screen(
         "Home",
         actions = {
+            IconButton(onClick = { nav.go("bookmarks") }) { Icon(AppIcons.BookmarkEmpty, contentDescription = "Bookmarks and highlights") }
             IconButton(onClick = { nav.go("search") }) { Icon(Icons.Default.Search, contentDescription = "Search") }
             IconButton(onClick = { shelves.reload(); stats.reload() }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
         },

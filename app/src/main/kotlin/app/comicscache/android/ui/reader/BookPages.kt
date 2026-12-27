@@ -2,7 +2,6 @@ package app.comicscache.android.ui.reader
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,23 +22,30 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -53,6 +59,8 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import app.comicscache.android.ui.theme.LocalComiDex
 import app.comicscache.core.api.Block
+import app.comicscache.core.reading.Annotations
+import app.comicscache.core.reading.Spot
 import app.comicscache.core.reading.TextPages
 import app.comicscache.core.reading.TurnStyle
 import coil.ImageLoader
@@ -87,6 +95,8 @@ private class Laid(val texts: Map<Int, TextLayoutResult>, val items: List<PageIt
 @Composable
 internal fun BookPagesView(
     blocks: List<Block>,
+    marks: Marks?,
+    at: Spot?,
     chapter: Int,
     chapters: Int,
     textScale: Float,
@@ -119,6 +129,9 @@ internal fun BookPagesView(
     val nextNow by rememberUpdatedState(onNextChapter)
     // How far through the chapter the reader is, kept when the screen turns or the text size changes.
     var share by remember { mutableFloatStateOf(restore) }
+    // The place to open at, until the reader turns away from its page.
+    var spot by remember { mutableStateOf(at) }
+    val haptic = LocalHapticFeedback.current
 
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
         val two = landscape && maxWidth >= 560.dp
@@ -175,13 +188,27 @@ internal fun BookPagesView(
             return if (p < 0) 0 else p
         }
 
+        fun pageOfSpot(s: Spot): Int {
+            val line = laid.texts[s.block]?.let { it.getLineForOffset(Annotations.offset(it.layoutInput.text.text, s.char)) }
+            val i = laid.items.indexOfFirst { it.block == s.block && it !is PageItem.Gap && (line == null || (it as? PageItem.Line)?.line == line) }
+            return laid.pages.indexOfFirst { i in it }.coerceAtLeast(0)
+        }
+
         key(laid, per) {
-            val startSpread = TextPages.spreadStart(pageOfShare(share), per) / per
+            val startSpread = TextPages.spreadStart(spot?.let { pageOfSpot(it) } ?: pageOfShare(share), per) / per
             val pager = rememberPagerState(initialPage = lead + startSpread) { lead + spreads + 1 }
             val scope = rememberCoroutineScope()
             LaunchedEffect(pager) {
                 snapshotFlow { pager.settledPage }.collect { i ->
                     val s = i - lead
+                    if (s != startSpread) spot = null
+                    if (marks != null) {
+                        marks.readTop = 0f
+                        marks.picked = null
+                        marks.onPage = { it / per == s }
+                        withFrameNanos {}
+                        marks.refresh()
+                    }
                     when {
                         s < 0 -> prevNow()
                         s >= spreads -> if (chapter < chapters - 1) nextNow() else spotNow(1f, true)
@@ -206,12 +233,14 @@ internal fun BookPagesView(
                     } else if (s >= spreads) {
                         end(Modifier.fillMaxSize())
                     } else {
+                        var here by remember { mutableStateOf<LayoutCoordinates?>(null) }
                         Row(
                             Modifier
                                 .fillMaxSize()
                                 .padding(top = 40.dp)
-                                .pointerInput(i) {
-                                    detectTapGestures { p ->
+                                .onGloballyPositioned { here = it }
+                                .pointerInput(i, marks) {
+                                    readText(marks, haptic, { p -> marks?.toArea(here, p) ?: p }) { p ->
                                         val third = size.width / 3f
                                         when {
                                             p.x < third -> scope.launch { pager.animateScrollToPage((i - 1).coerceAtLeast(0)) }
@@ -234,7 +263,7 @@ internal fun BookPagesView(
                                 val p = s * per + k
                                 Column(Modifier.width(pageW)) {
                                     val range = laid.pages.getOrNull(p)
-                                    if (range != null) BookPage(laid, range, pageW, pageH, content, loader)
+                                    if (range != null) BookPage(marks, p, laid, range, pageW, pageH, content, loader)
                                     Box(Modifier.width(pageW).height(footer), contentAlignment = Alignment.Center) {
                                         if (range != null) Text("${p + 1}", style = MaterialTheme.typography.bodySmall, color = dex.readerTextMuted)
                                     }
@@ -248,12 +277,50 @@ internal fun BookPagesView(
     }
 }
 
+/** What is on a page, a piece for each block of it, with where the block's text starts on the page. */
+private fun piecesOf(laid: Laid, items: List<PageItem>): List<Piece> {
+    val out = ArrayList<Piece>()
+    var y = 0f
+    for (item in items) {
+        val last = out.lastOrNull()
+        when {
+            item is PageItem.Gap -> Unit
+            item is PageItem.Line && last != null && last.block == item.block ->
+                out[out.lastIndex] = Piece(item.block, last.layout, last.origin, last.top, last.bottom + item.height)
+            item is PageItem.Line -> {
+                val l = laid.texts.getValue(item.block)
+                val top = l.getLineTop(item.line)
+                out += Piece(item.block, l, Offset(0f, y - top), top, top + item.height)
+            }
+            else -> out += Piece(item.block, null, Offset(0f, y), 0f, item.height)
+        }
+        y += item.height
+    }
+    return out
+}
+
 /** One page: its lines drawn from the measured text, rules as lines, and pictures fitted to the page. */
 @Composable
-private fun BookPage(laid: Laid, range: IntRange, pageW: Dp, pageH: Dp, content: Content.Text, loader: ImageLoader) {
+private fun BookPage(marks: Marks?, page: Int, laid: Laid, range: IntRange, pageW: Dp, pageH: Dp, content: Content.Text, loader: ImageLoader) {
     val dex = LocalComiDex.current
     val items = laid.items.subList(range.first, range.last + 1)
-    Box(Modifier.width(pageW).height(pageH)) {
+    val pieces = remember(laid, range) { piecesOf(laid, items) }
+    DisposableEffect(marks, page) { onDispose { marks?.forget(page) } }
+    Box(Modifier.width(pageW).height(pageH).then(if (marks == null) Modifier else Modifier.onGloballyPositioned { marks.place(page, pieces, it) })) {
+        if (marks != null) {
+            // Behind the words, each block's marks cut off at the lines that are on this page.
+            Canvas(Modifier.width(pageW).height(pageH)) {
+                for (p in pieces) {
+                    val l = p.layout
+                    clipRect(-20.dp.toPx(), p.origin.y + p.top, size.width + 2.dp.toPx(), p.origin.y + p.bottom) {
+                        translate(0f, p.origin.y) {
+                            if (l != null) drawMarks(marks, p.block, l, dex.info, dex.accentSecondary)
+                            else if (marks.bookmarks().any { it.block == p.block }) drawRibbon(p.top, dex.accentSecondary)
+                        }
+                    }
+                }
+            }
+        }
         Canvas(Modifier.width(pageW).height(pageH)) {
             var y = 0f
             var i = 0

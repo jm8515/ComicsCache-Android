@@ -80,6 +80,8 @@ class Opened(
     val webtoon: Boolean,
     val save: suspend (page: Int, completed: Boolean, locator: String) -> Unit,
     val next: suspend () -> NextBook?,
+    /** The server's id for it, which its bookmarks and highlights are kept under; null for a file on the phone. */
+    val bookId: Long? = null,
 )
 
 /** Locator for text books: which chapter, and how far through it (0..1). */
@@ -235,6 +237,7 @@ private suspend fun openServer(id: Long, c: Connection, context: Context, onProg
         webtoon = dir == "webtoon",
         save = serverSaver(c, id),
         next = nextFromServer(c, id),
+        bookId = id,
     )
 }
 
@@ -264,6 +267,7 @@ private suspend fun openOffline(id: Long, c: Connection): Opened {
         webtoon = dir == "webtoon",
         save = serverSaver(c, id),
         next = nextFromServer(c, id),
+        bookId = id,
     )
 }
 
