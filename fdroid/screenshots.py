@@ -12,7 +12,7 @@ It signs in, then saves four pictures to --out: 1.png home, 2.png a series, 3.pn
 (sideways with two pages on tablets), 4.png a book in the text reader. The app is driven with adb and
 uiautomator, so the app itself needs no test code.
 
-    python3 docs/fdroid/screenshots.py --out shots/phoneScreenshots --password screenshots [--tablet]
+    python3 fdroid/screenshots.py --out shots/phoneScreenshots --password screenshots [--tablet]
 """
 
 import argparse

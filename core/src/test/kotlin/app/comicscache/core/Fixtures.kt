@@ -220,7 +220,7 @@ object Fixtures {
 
     /**
      * One of libarchive's own test archives (real RAR files made by WinRAR, kept uuencoded in
-     * android/native/libarchive/libarchive/test), decoded into [dir].
+     * native/libarchive/libarchive/test), decoded into [dir].
      */
     fun libarchiveSample(name: String, dir: File): File {
         val tests = File(System.getProperty("libarchive.tests") ?: error("libarchive.tests isn't set; run the tests with Gradle"))

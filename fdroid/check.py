@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Checks that what F-Droid reads about the Android app is complete and agrees with itself.
 
-Run from anywhere: python3 docs/fdroid/check.py   (the Android app workflow runs it on every change)
+Run from anywhere: python3 fdroid/check.py   (the Android app workflow runs it on every change)
 
 It checks that:
-- android/app/build.gradle.kts has plain versionCode and versionName lines (F-Droid reads them to find
-  new versions), that they match the version in Cargo.toml (1.2.3 -> 10203, as the release workflow
-  works it out), and that the recipe's UpdateCheckData patterns find them;
-- the draft recipe (docs/fdroid/app.comicscache.android.yml) builds a release's tag with that release's
+- app/build.gradle.kts has plain versionCode and versionName lines (F-Droid reads them to find
+  new versions), that they match each other (1.2.3 -> 10203), and that the recipe's UpdateCheckData patterns find them;
+- the draft recipe (fdroid/app.comicscache.android.yml) builds a release's tag with that release's
   versionCode, and uses the same NDK and CMake as the build files;
 - the store listing in fastlane/metadata/android/en-US/ has every required file within F-Droid's limits,
   a changelog for the current versionCode, PNG/JPEG images, and only the HTML F-Droid allows;
@@ -24,9 +23,9 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-GRADLE = ROOT / "android/app/build.gradle.kts"
-RECIPE = ROOT / "docs/fdroid/app.comicscache.android.yml"
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+GRADLE = ROOT / "app/build.gradle.kts"
+RECIPE = ROOT / "fdroid/app.comicscache.android.yml"
 LISTING = ROOT / "fastlane/metadata/android/en-US"
 
 # From https://f-droid.org/docs/All_About_Descriptions_Graphics_and_Screenshots/
@@ -65,10 +64,6 @@ def png_size(path):
 def check_version():
     gradle = GRADLE.read_text()
     recipe = RECIPE.read_text()
-    cargo = (ROOT / "Cargo.toml").read_text()
-    cargo_v = re.search(r'^version\s*=\s*"([^"]+)"', cargo, re.M).group(1)
-    major, minor, patch = (int(x) for x in cargo_v.split("-")[0].split("."))
-    want_code = major * 10000 + minor * 100 + patch
 
     code = re.search(r"^\s*versionCode\s*=\s*(\d+)\s*$", gradle, re.M)
     name = re.search(r'^\s*versionName\s*=\s*"([^"]+)"\s*$', gradle, re.M)
@@ -76,9 +71,10 @@ def check_version():
         problem(f"{GRADLE.relative_to(ROOT)}: needs plain `versionCode = <n>` and `versionName = \"<v>\"` lines")
         return None
     code, name = int(code.group(1)), name.group(1)
-    if (code, name) != (want_code, cargo_v):
-        problem(f"{GRADLE.relative_to(ROOT)}: versionCode {code} / versionName {name} don't match Cargo.toml "
-                f"{cargo_v} (expected {want_code} / {cargo_v})")
+    major, minor, patch = (int(x) for x in name.split("-")[0].split("."))
+    want_code = major * 10000 + minor * 100 + patch
+    if code != want_code:
+        problem(f"{GRADLE.relative_to(ROOT)}: versionCode {code} doesn't match versionName {name} (expected {want_code})")
 
     # F-Droid finds new versions with UpdateCheckData: <file>|<code regex>|<file or .>|<name regex>.
     ucd = recipe_value(recipe, "UpdateCheckData")
@@ -168,7 +164,7 @@ def check_recipe_format():
     for n, line in enumerate(recipe.splitlines(), 1):
         if line.lstrip().startswith("#"):
             problem(f"recipe line {n}: comments aren't allowed (F-Droid's formatter removes them); "
-                    "put notes in docs/fdroid/README.md")
+                    "put notes in fdroid/README.md")
     fdroid = shutil.which("fdroid")
     if not fdroid:
         print("(fdroid not installed: skipping F-Droid's own lint and formatter)")

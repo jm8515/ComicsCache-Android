@@ -22,14 +22,10 @@ android {
         applicationId = "app.comicscache.android"
         minSdk = 26
         targetSdk = 35
-        // F-Droid reads these two lines to find the version, so keep them plain numbers and in step
-        // with the version in Cargo.toml (1.2.3 -> versionCode 10203). The Android app workflow
-        // checks that they agree. The release workflow also passes -PappVersionName and
-        // -PappVersionCode, worked out the same way, which override them below.
+        // F-Droid reads these two lines to find the version, so keep them plain, and in step with
+        // each other (1.2.3 -> versionCode 10203); fdroid/check.py checks that they agree.
         versionCode = 101
         versionName = "0.1.1"
-        (findProperty("appVersionCode") as String?)?.let { versionCode = it.toInt() }
-        (findProperty("appVersionName") as String?)?.let { versionName = it }
 
         externalNativeBuild {
             cmake {
@@ -39,7 +35,7 @@ android {
         }
     }
 
-    // Release signing, used only when the release workflow provides a keystore (docs/RELEASING.md).
+    // Release signing, used only when the release workflow provides a keystore (RELEASING.md).
     val keystore = System.getenv("ANDROID_KEYSTORE_FILE")
     if (keystore != null) {
         signingConfigs {
@@ -69,7 +65,7 @@ android {
     }
 
     // CBR (RAR) files are read by libarchive (BSD), built here from the source in
-    // android/native/libarchive (a git submodule) for every phone ABI, with no prebuilt parts.
+    // native/libarchive (a git submodule) for every phone ABI, with no prebuilt parts.
     // GitHub's code scanning checks out the repository without submodules and only reads the
     // Kotlin, so there (and only there) the C part is left out instead of failing the build.
     val libarchiveMissing = !file("../native/libarchive/CMakeLists.txt").exists()
@@ -110,9 +106,9 @@ kotlin {
 }
 
 /**
- * The app's colours come straight from the ComiDex design system: its tokens.json is copied into
- * the app's assets at build time and read when the app starts, so all eight themes match the
- * web and desktop apps without a second copy to keep in step.
+ * The app's colours come straight from the ComiDex design system: design/tokens.json, a copy of the
+ * one in the main ComicsCache repository, goes into the app's assets at build time and is read when
+ * the app starts, so its themes match the web and desktop apps. design/sync.py updates the copy.
  */
 abstract class CopyComiDexTokens : DefaultTask() {
     @get:InputFile
@@ -130,7 +126,7 @@ abstract class CopyComiDexTokens : DefaultTask() {
 }
 
 val copyComiDexTokens = tasks.register<CopyComiDexTokens>("copyComiDexTokens") {
-    tokens.set(rootProject.layout.projectDirectory.file("../src/design-system/tokens.json"))
+    tokens.set(rootProject.layout.projectDirectory.file("design/tokens.json"))
 }
 
 androidComponents {

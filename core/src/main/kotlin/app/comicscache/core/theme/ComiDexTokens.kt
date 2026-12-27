@@ -24,7 +24,7 @@ data class ComiDexTheme(val id: String, val name: String, val colors: Map<String
 }
 
 /**
- * Reads the ComiDex design system's `tokens.json` (src/design-system/tokens.json, copied into
+ * Reads the ComiDex design system's `tokens.json` (design/tokens.json, copied into
  * the app's assets at build time) so the app uses the very same colours as the web and desktop
  * apps, in every theme. References like `{paper-100}` are followed; `rgba()` keeps its alpha.
  */

@@ -31,7 +31,7 @@ dependencies {
 }
 
 /*
- * CBR files are read by libarchive through a small JNI library (android/native). The app builds it
+ * CBR files are read by libarchive through a small JNI library (native). The app builds it
  * for phones with the Android NDK; for these tests it's built for this computer with CMake and a C
  * compiler (cmake, plus gcc/clang or Visual Studio, must be installed) from the same source.
  */
@@ -66,6 +66,6 @@ tasks.test {
     systemProperty("java.library.path", nativeBuild.get().dir("lib").asFile.absolutePath)
     // libarchive's own RAR test files (real RAR 4 and RAR 5 archives) are reused by RarTest.
     systemProperty("libarchive.tests", nativeSource.resolve("libarchive/libarchive/test").absolutePath)
-    // The theme test reads the design system's tokens.json from the main repo.
-    systemProperty("comidex.tokens", rootDir.resolve("../../src/design-system/tokens.json").absolutePath)
+    // The theme test reads the design system's tokens.json (design/tokens.json).
+    systemProperty("comidex.tokens", rootDir.resolve("../design/tokens.json").absolutePath)
 }

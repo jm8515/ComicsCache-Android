@@ -3,20 +3,20 @@ Categories:
   - Reading
 License: Apache-2.0
 WebSite: https://comicscache.app
-SourceCode: https://github.com/jm8515/ComicsCache
-IssueTracker: https://github.com/jm8515/ComicsCache/issues
-Changelog: https://github.com/jm8515/ComicsCache/releases
+SourceCode: https://github.com/jm8515/ComicsCache-Android
+IssueTracker: https://github.com/jm8515/ComicsCache-Android/issues
+Changelog: https://github.com/jm8515/ComicsCache-Android/releases
 
 AutoName: ComicsCache
 
 RepoType: git
-Repo: https://github.com/jm8515/ComicsCache.git
+Repo: https://github.com/jm8515/ComicsCache-Android.git
 
 Builds:
   - versionName: 0.1.1
     versionCode: 101
     commit: v0.1.1
-    subdir: android/app
+    subdir: app
     submodules: true
     gradle:
       - yes
@@ -25,6 +25,6 @@ Builds:
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
-UpdateCheckData: android/app/build.gradle.kts|versionCode\s*=\s*(\d+)|.|versionName\s*=\s*"([^"]+)"
+UpdateCheckData: app/build.gradle.kts|versionCode\s*=\s*(\d+)|.|versionName\s*=\s*"([^"]+)"
 CurrentVersion: 0.1.1
 CurrentVersionCode: 101

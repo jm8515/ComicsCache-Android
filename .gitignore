@@ -8,5 +8,6 @@ local.properties
 captures/
 *.apk
 *.aab
-# Tokens are copied in from src/design-system at build time.
+# Tokens are copied in from design/ at build time.
 app/src/main/assets/comidex/
+.cxx/

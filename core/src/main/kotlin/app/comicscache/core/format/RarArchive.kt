@@ -6,7 +6,7 @@ import java.io.IOException
 
 /**
  * A RAR 4 or RAR 5 archive (solid archives too), read through libarchive. libarchive is BSD
- * licensed and is built from source with the app (android/native), so no part of the reader
+ * licensed and is built from source with the app (native), so no part of the reader
  * comes from RARLAB's UnRAR code. Password-protected archives aren't supported.
  *
  * libarchive reads an archive from front to back. Reading entries in archive order (the usual
@@ -110,7 +110,7 @@ class RarArchive(private val file: File) : Closeable {
     }
 }
 
-/** The JNI functions in android/native/archive_jni.c. Handles are libarchive readers. */
+/** The JNI functions in native/archive_jni.c. Handles are libarchive readers. */
 internal object NativeArchive {
     init {
         System.loadLibrary("comicscache_archive")

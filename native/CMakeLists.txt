@@ -2,8 +2,8 @@
 # (a git submodule), with a small JNI layer in archive_jni.c. Nothing prebuilt is downloaded.
 #
 # Two builds use this file:
-# - the app (android/app/build.gradle.kts), through the Android NDK, for every phone ABI;
-# - the core tests (android/core/build.gradle.kts), for the computer running them, with
+# - the app (app/build.gradle.kts), through the Android NDK, for every phone ABI;
+# - the core tests (core/build.gradle.kts), for the computer running them, with
 #   -DJNI_HOME=<a JDK> so jni.h can be found.
 cmake_minimum_required(VERSION 3.22)
 project(comicscache_archive C)
@@ -11,7 +11,7 @@ project(comicscache_archive C)
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/libarchive/CMakeLists.txt")
   message(FATAL_ERROR
     "The libarchive source is missing. From the repository folder run:\n"
-    "  git submodule update --init android/native/libarchive")
+    "  git submodule update --init native/libarchive")
 endif()
 
 # Only the RAR 4 and RAR 5 readers are used, and they need no outside libraries, so every
@@ -48,7 +48,7 @@ if(ANDROID)
   # Reproducible builds (F-Droid checks its own build of the app against ours): no random build ID,
   # and no folder names from the computer that built it inside the library.
   target_link_options(comicscache_archive PRIVATE "-Wl,--build-id=none" "-Wl,--hash-style=gnu")
-  get_filename_component(repo_root "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+  get_filename_component(repo_root "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
   target_compile_options(comicscache_archive PRIVATE "-ffile-prefix-map=${repo_root}=.")
   target_compile_options(archive_static PRIVATE "-ffile-prefix-map=${repo_root}=.")
 else()

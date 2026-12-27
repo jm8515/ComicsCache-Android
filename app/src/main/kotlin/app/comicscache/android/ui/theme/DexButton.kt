@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * ComiDex button variants, the same five as the design system's `Button`
- * (src/design-system/components/src/actions/Button.jsx) and the desktop window's `DexButton`.
+ * (in the main ComicsCache repository: src/design-system/components/src/actions/Button.jsx) and the desktop window's `DexButton`.
  * Use one [Primary] per screen.
  */
 enum class DexVariant { Primary, Secondary, Outline, Ink, Ghost }
