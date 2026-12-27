@@ -3,7 +3,10 @@
 The **Release** workflow builds the signed APK and makes a **draft** release, which nobody else sees until you press
 **Publish release**.
 
-1. Set `versionName` and `versionCode` in `app/build.gradle.kts` (`1.2.3` becomes `10203`). The code must be higher than
+The app's version always matches the main ComicsCache release. Tag the
+[main repository](https://github.com/jm8515/ComicsCache) first; the workflow here stops if it has no tag of the same name.
+
+1. Set `versionName` and `versionCode` in `app/build.gradle.kts` to the main release's version (`1.2.3` becomes `10203`). The code must be higher than
    the last release's; 0.1.1 was `101`.
 2. Write the changelog in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters at most). It's
    used for the GitHub release and for F-Droid.

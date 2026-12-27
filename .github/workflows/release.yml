@@ -48,6 +48,12 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME doesn't match versionName $version in app/build.gradle.kts."
             exit 1
           fi
+          # The app keeps the main repository's version numbers, so that release has to be tagged first.
+          if [ "$PUBLISH" = "true" ] && ! git ls-remote --exit-code \
+              "https://github.com/$GITHUB_REPOSITORY_OWNER/ComicsCache.git" "refs/tags/v$version" > /dev/null; then
+            echo "::error::The main repository has no v$version tag. App versions match the main program's; see RELEASING.md."
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
