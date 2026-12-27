@@ -1,0 +1,7 @@
+ComicsCache for Android
+Copyright 2026 ComicsCache contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+Releases 0.1.1 and earlier were published under the MIT License.
+
+CBR files are read with libarchive, under its own BSD licence (see native/libarchive/COPYING).
