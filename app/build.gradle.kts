@@ -24,8 +24,8 @@ android {
         targetSdk = 35
         // F-Droid reads these two lines to find the version, so keep them plain, and in step with
         // each other (1.2.3 -> versionCode 10203); fdroid/check.py checks that they agree.
-        versionCode = 101
-        versionName = "0.1.1"
+        versionCode = 200
+        versionName = "0.2.0"
 
         externalNativeBuild {
             cmake {

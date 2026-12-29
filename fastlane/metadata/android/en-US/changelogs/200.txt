@@ -1,0 +1,5 @@
+- Bookmark comic pages and places in books, and highlight words in EPUB and MOBI in four colours, with notes. They're kept on your server and shared with the web and desktop apps. Needs ComicsCache 0.2.0 on the server.
+- Seven new colour themes. Hardboiled replaces Carnival.
+- Small buttons are easier to read.
+- Key and password fields accept paste, with a button to show what you pasted.
+- Now under the Apache 2.0 licence.
