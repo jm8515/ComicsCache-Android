@@ -6,8 +6,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.comicscache.core.theme.DayNight
+import app.comicscache.core.theme.ThemeChoice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -51,6 +54,10 @@ class Session(private val context: Context) {
         val token = stringPreferencesKey("token")
         val admin = booleanPreferencesKey("is_admin")
         val theme = stringPreferencesKey("theme")
+        val themeDay = stringPreferencesKey("theme_day")
+        val themeNight = stringPreferencesKey("theme_night")
+        val dayStarts = intPreferencesKey("theme_day_starts")
+        val nightStarts = intPreferencesKey("theme_night_starts")
         val lastServer = stringPreferencesKey("last_server")
         val lastUser = stringPreferencesKey("last_user")
         val layout = stringPreferencesKey("reader_layout")
@@ -72,8 +79,14 @@ class Session(private val context: Context) {
     /** The last server and user name, to fill in the sign-in form after signing out. */
     val lastSignIn: Flow<Pair<String, String>> = context.store.data.map { (it[Keys.lastServer] ?: "") to (it[Keys.lastUser] ?: "") }
 
-    /** A ComiDex theme id, or "system" to follow the phone's light or dark setting. */
-    val theme: Flow<String> = context.store.data.map { it[Keys.theme] ?: "system" }
+    /** A ComiDex theme id picked by hand, or one of [ThemeChoice]'s: by the time of day, or as the phone is set. */
+    val theme: Flow<String> = context.store.data.map { it[Keys.theme] ?: ThemeChoice.AUTO }
+
+    /** What [ThemeChoice.AUTO] uses. */
+    val dayNight: Flow<DayNight> = context.store.data.map { p ->
+        val start = DayNight()
+        DayNight(p[Keys.themeDay] ?: start.day, p[Keys.themeNight] ?: start.night, p[Keys.dayStarts] ?: start.dayStarts, p[Keys.nightStarts] ?: start.nightStarts)
+    }
 
     val reader: Flow<ReaderPrefs> = context.store.data.map { p ->
         ReaderPrefs(
@@ -114,6 +127,15 @@ class Session(private val context: Context) {
 
     suspend fun setTheme(id: String) {
         context.store.edit { it[Keys.theme] = id }
+    }
+
+    suspend fun setDayNight(v: DayNight) {
+        context.store.edit {
+            it[Keys.themeDay] = v.day
+            it[Keys.themeNight] = v.night
+            it[Keys.dayStarts] = v.dayStarts
+            it[Keys.nightStarts] = v.nightStarts
+        }
     }
 
     suspend fun setReader(prefs: ReaderPrefs) {

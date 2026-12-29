@@ -1,6 +1,8 @@
 package app.comicscache.core
 
 import app.comicscache.core.theme.ComiDexTokens
+import app.comicscache.core.theme.DayNight
+import app.comicscache.core.theme.ThemeChoice
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,6 +29,35 @@ class ThemeTest {
         // ...and every colour the ComiDex buttons (DexButton) paint with.
         val button = listOf("accent-primary", "text-on-accent", "text-on-yellow", "surface-card", "text-primary", "surface-inverse", "text-inverse")
         for (t in themes) for (n in button) t.color(n)
+    }
+
+    @Test
+    fun themesGroupIntoLightAndDark() {
+        val (dark, light) = themes.partition { it.isDark }
+        assertEquals(listOf("Light", "Steel", "Bolt", "Quartet", "Webslinger"), light.map { it.name })
+        assertEquals(listOf("Noir", "Knight", "Wildcard", "Tycoon", "Sovereign", "Snikt", "Devourer", "Sentinel", "Hardboiled"), dark.map { it.name })
+        val start = DayNight()
+        assertTrue(light.any { it.id == start.day } && dark.any { it.id == start.night })
+    }
+
+    @Test
+    fun automaticFollowsTheClock() {
+        fun at(hour: Int, dayNight: DayNight = DayNight()) = ThemeChoice.themeId(ThemeChoice.AUTO, dayNight, hour, systemDark = false)
+        assertEquals(listOf("dark", "dark", "light", "light", "light", "dark", "dark"), listOf(0, 6, 7, 12, 18, 19, 23).map { at(it) })
+        val own = DayNight(day = "steel", night = "knight", dayStarts = 6, nightStarts = 21)
+        assertEquals(listOf("knight", "steel", "steel", "knight"), listOf(5, 6, 20, 21).map { at(it, own) })
+        // A day that runs past midnight, and one that never ends.
+        assertEquals(listOf(0, 1, 2, 3, 4, 5, 20, 21, 22, 23), (0..23).filter { DayNight(dayStarts = 20, nightStarts = 6).isDaytime(it) })
+        assertTrue((0..23).all { DayNight(dayStarts = 7, nightStarts = 7).isDaytime(it) })
+    }
+
+    @Test
+    fun aThemePickedByHandStays() {
+        for (hour in 0..23) for (dark in listOf(true, false)) {
+            assertEquals("bolt", ThemeChoice.themeId("bolt", DayNight(), hour, dark))
+            assertEquals("hardboiled", ThemeChoice.themeId("carnival", DayNight(), hour, dark))
+            assertEquals(if (dark) "dark" else "light", ThemeChoice.themeId(ThemeChoice.SYSTEM, DayNight(), hour, dark))
+        }
     }
 
     @Test
