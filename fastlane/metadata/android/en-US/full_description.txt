@@ -16,7 +16,7 @@ ComicsCache is a reader for your own comic, manga and eBook library. It connects
 
 <b>Browse</b>
 • Home shelves, libraries, search with filters, series and book pages, collections, read lists and story arcs.
-• Eight colour themes.
+• Fourteen colour themes.
 
 <b>Manage (for the server's admins)</b>
 • Every setting the server's web app has: libraries and scans, metadata editing, users, jobs, backups, the trash and the logs.

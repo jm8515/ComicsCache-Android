@@ -24,6 +24,8 @@ concurrency:
 
 env:
   PUBLISH: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+  # SHA-256 of the certificate that release 0.1.1 is signed with. It's public: every APK carries it.
+  RELEASE_CERT_SHA256: d83592005c3678a9e19c4e7e6dbc7121669be0e294afc50cae46a68e71d565b7
 
 jobs:
   apk:
@@ -79,6 +81,15 @@ jobs:
             ./gradlew assembleRelease
             cp app/build/outputs/apk/release/*.apk "dist/comicscache-$VERSION-android.apk"
             rm -f "$RUNNER_TEMP/release.keystore"
+            # Installed copies only accept updates signed with the same key, so stop unless it's the one 0.1.1 has.
+            apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+            signed_by=$("$apksigner" verify --print-certs "dist/comicscache-$VERSION-android.apk" \
+              | sed -n 's/.*certificate SHA-256 digest: *//p' | sort -u)
+            if [ "$signed_by" != "$RELEASE_CERT_SHA256" ]; then
+              echo "::error::The APK is signed with a different key than release 0.1.1 (its certificate is ${signed_by:-unknown}). Put the original keystore in the signing secrets; see RELEASING.md."
+              exit 1
+            fi
+            echo "Signed with the same key as release 0.1.1."
           elif [ "$PUBLISH" = "true" ]; then
             # Installed copies only accept updates signed with the same key, so never publish without it.
             echo "::error::The signing secrets aren't set up in this repository; see RELEASING.md."

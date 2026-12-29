@@ -23,7 +23,8 @@ The app's version always matches the main ComicsCache release. Tag the
 ## The Android signing key (once)
 
 Android only installs an update over an app signed with the same key. Release 0.1.1 was signed with the
-project's key, so every later one must be too, and the release workflow stops if the key is missing.
+project's key, so every later one must be too. The release workflow stops if the key is missing, or if its certificate isn't
+the one that signed 0.1.1.
 
 Use the same `.keystore` file
 that signs the main repository's releases; don't make a new one.
