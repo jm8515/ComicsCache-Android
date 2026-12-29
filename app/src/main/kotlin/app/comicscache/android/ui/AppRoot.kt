@@ -24,14 +24,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -40,7 +45,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import app.comicscache.core.theme.ComiDexTokens
 import app.comicscache.android.AppGraph
 import app.comicscache.android.Connection
 import app.comicscache.android.ui.common.AppIcons
@@ -71,6 +75,10 @@ import app.comicscache.android.ui.reader.ReaderScreen
 import app.comicscache.android.ui.reader.ReadSource
 import app.comicscache.android.ui.theme.ComicsCacheTheme
 import app.comicscache.android.ui.theme.parseRadii
+import app.comicscache.core.theme.DayNight
+import app.comicscache.core.theme.ThemeChoice
+import kotlinx.coroutines.delay
+import java.time.LocalTime
 
 /** Moving between screens. */
 class Nav(val controller: NavHostController) {
@@ -93,11 +101,31 @@ class Nav(val controller: NavHostController) {
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("No navigation") }
 
+/**
+ * The hour on the phone's clock, for the automatic theme. It's read again whenever the app comes back to the
+ * screen and every half minute while it's there, so it's right after sleep or a change of time zone.
+ */
+@Composable
+private fun rememberHour(): State<Int> {
+    val hour = remember { mutableIntStateOf(LocalTime.now().hour) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                hour.intValue = LocalTime.now().hour
+                delay(30_000)
+            }
+        }
+    }
+    return hour
+}
+
 @Composable
 fun AppRoot(graph: AppGraph) {
-    val themeId by graph.session.theme.collectAsStateWithLifecycle("system")
-    val systemDark = isSystemInDarkTheme()
-    val wanted = if (themeId == "system") (if (systemDark) "dark" else "light") else ComiDexTokens.RENAMED[themeId] ?: themeId
+    val choice by graph.session.theme.collectAsStateWithLifecycle(ThemeChoice.AUTO)
+    val dayNight by graph.session.dayNight.collectAsStateWithLifecycle(DayNight())
+    val hour by rememberHour()
+    val wanted = ThemeChoice.themeId(choice, dayNight, hour, isSystemInDarkTheme())
     val theme = graph.themes.firstOrNull { it.id == wanted } ?: graph.themes.first()
     val radii = remember { parseRadii(graph.tokensJson) }
 

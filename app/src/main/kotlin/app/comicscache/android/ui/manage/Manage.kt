@@ -66,11 +66,17 @@ import app.comicscache.android.ui.common.str
 import app.comicscache.android.ui.theme.LocalComiDex
 import app.comicscache.core.api.Job
 import app.comicscache.core.reading.tabletMode
+import app.comicscache.core.theme.ComiDexTokens
+import app.comicscache.core.theme.DayNight
+import app.comicscache.core.theme.ThemeChoice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /** The admin hub: everything the desktop window and web app can change. */
 @Composable
@@ -125,7 +131,8 @@ fun AccountScreen() {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val theme by g.session.theme.collectAsState(initial = "system")
+    val theme by g.session.theme.collectAsState(initial = ThemeChoice.AUTO)
+    val dayNight by g.session.dayNight.collectAsState(initial = DayNight())
     val reader by g.session.reader.collectAsState(initial = ReaderPrefs())
     var signOut by remember { mutableStateOf(false) }
     val asTab = nav.controller.currentBackStackEntry?.destination?.route != "account"
@@ -144,13 +151,26 @@ fun AccountScreen() {
             }
             item { SectionTitle("Look") }
             item {
+                val (dark, light) = remember(g.themes) { g.themes.partition { it.isDark } }
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Choice(
                         "Theme",
-                        theme,
-                        listOf("system" to "Match the phone (Light or Dark)") + g.themes.map { it.id to it.name },
+                        ComiDexTokens.RENAMED[theme] ?: theme,
+                        listOf(ThemeChoice.AUTO to "Automatic (light by day, dark at night)", ThemeChoice.SYSTEM to "Match the phone (Light or Noir)") +
+                            (light + dark).map { it.id to it.name },
                         onChange = { id -> scope.launch { g.session.setTheme(id) } },
+                        heading = { id -> if (light.any { it.id == id }) "Light themes" else if (dark.any { it.id == id }) "Dark themes" else null },
                     )
+                    if (theme == ThemeChoice.AUTO) {
+                        fun set(v: DayNight) = scope.launch { g.session.setDayNight(v) }
+                        // Written the way the phone writes times: 7:00 AM or 07:00.
+                        val time = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) }
+                        val hours = (0..23).map { it to LocalTime.of(it, 0).format(time) }
+                        Choice("Day theme", dayNight.day, light.map { it.id to it.name }, onChange = { set(dayNight.copy(day = it)) })
+                        Choice("Day starts at", dayNight.dayStarts, hours, onChange = { set(dayNight.copy(dayStarts = it)) })
+                        Choice("Night theme", dayNight.night, dark.map { it.id to it.name }, onChange = { set(dayNight.copy(night = it)) })
+                        Choice("Night starts at", dayNight.nightStarts, hours, onChange = { set(dayNight.copy(nightStarts = it)) })
+                    }
                 }
             }
             item { SectionTitle("Reader") }

@@ -25,7 +25,11 @@ downloader. It's a native app (Kotlin and Jetpack Compose) for Android 8.0 or ne
   ones too); only password-protected CBRs can't be opened. CBR books from your server read normally and are saved
   offline as CBZ.
 - **Browsing:** home shelves, libraries, search with filters, series and book pages, collections, read lists and
-  story arcs, with every ComiDex theme.
+  story arcs.
+- **Themes:** every ComiDex theme, listed under Light and Dark in **Your account**. A new install starts on **Automatic**:
+  a light theme by day (Light, from 7:00 AM) and a dark one in the evening and overnight (Noir, from 7:00 PM), by the
+  phone's own clock; both themes and both times are yours to set. A theme you pick yourself stays until you choose
+  Automatic again. **Match the phone** follows the phone's own light or dark setting instead.
 - **Management (admins):** everything the web app's Settings has: libraries (scan, ComicVine matching, ISBN,
   library settings), series and book editing, wanted issues and the download queue (with live progress for the built-in torrent client, and adding a magnet link), the pull list, history,
   download clients, indexers, notifications, users, API keys, jobs, every setting, maintenance (backups, export

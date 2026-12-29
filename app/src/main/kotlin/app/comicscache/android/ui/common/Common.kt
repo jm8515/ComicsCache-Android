@@ -285,9 +285,9 @@ fun MoreMenu(items: List<Pair<String, () -> Unit>>, description: String = "More"
     }
 }
 
-/** A button that opens a list of choices; shows the chosen one. */
+/** A button that opens a list of choices; shows the chosen one. [heading] names the group a choice is listed under. */
 @Composable
-fun <T> Choice(label: String, value: T, options: List<Pair<T, String>>, onChange: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> Choice(label: String, value: T, options: List<Pair<T, String>>, onChange: (T) -> Unit, modifier: Modifier = Modifier, heading: (T) -> String? = { null }) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
@@ -295,7 +295,11 @@ fun <T> Choice(label: String, value: T, options: List<Pair<T, String>>, onChange
             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            var under: String? = null
             for ((v, text) in options) {
+                val group = heading(v)
+                if (group != null && group != under) Label(group, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))
+                under = group
                 DropdownMenuItem(text = { Text(text) }, onClick = { open = false; onChange(v) })
             }
         }
