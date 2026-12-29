@@ -98,6 +98,7 @@ fun ManageScreen() {
             Triple("Logs", "Recent log lines", "manage/logs"),
         ),
         "You" to listOf(
+            Triple("Bookmarks and highlights", "What you marked in your books, with your notes", "bookmarks"),
             Triple("Your account", "Theme, reader, offline books and signing out", "account"),
             Triple("API keys", "Keys for OPDS readers, KOReader and scripts", "manage/apikeys"),
         ),
@@ -181,6 +182,7 @@ fun AccountScreen() {
                     }
                 }
             }
+            item { ItemRow("Bookmarks and highlights", "What you marked in your books, with your notes", Modifier.clickable { nav.go("bookmarks") }) }
             item { SectionTitle("Offline") }
             item {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

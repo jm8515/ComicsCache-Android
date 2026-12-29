@@ -13,6 +13,11 @@ downloader. It's a native app (Kotlin and Jetpack Compose) for Android 8.0 or ne
   on or off on any device. Turned sideways, comics show a left and a right page like an open book (the cover and
   double-page scans stay alone), and books show two pages of text side by side. Upright, books turn one page at a
   time instead of scrolling.
+- **Bookmarks and highlights:** the ribbon in the reader's top bar bookmarks a comic page or your place in a book. In
+  EPUB and MOBI, press and hold a word and drag to highlight a passage in one of four colours, and add a note to it.
+  The list beside the ribbon shows what you marked in the open book, and the ribbon on Home (also under Manage and Your account)
+  lists all of it, with a search. They are kept on your server, so the web app and desktop show the same ones, and need a
+  connection to it and a ComicsCache version that has them. Files opened from the phone itself can't be marked.
 - **Offline:** save a book, a series or a whole read list to the phone. Reading offline keeps your place and sends
   it to the server the next time the app can reach it.
 - **Files on the phone:** open a CBZ, CBR, PDF, EPUB or MOBI from the phone itself (or with "Open with" from another

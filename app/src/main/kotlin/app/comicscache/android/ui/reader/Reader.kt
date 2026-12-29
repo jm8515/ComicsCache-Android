@@ -75,8 +75,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -84,12 +86,16 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -108,7 +114,9 @@ import app.comicscache.android.ui.LocalNav
 import app.comicscache.android.ui.common.AppIcons
 import app.comicscache.android.ui.common.graph
 import app.comicscache.android.ui.theme.LocalComiDex
+import app.comicscache.core.api.Annotation
 import app.comicscache.core.api.Block
+import app.comicscache.core.reading.Spot
 import app.comicscache.core.reading.Spreads
 import app.comicscache.core.reading.TurnStyle
 import app.comicscache.core.reading.isWide
@@ -138,7 +146,7 @@ private sealed interface ReaderState {
 
 /** Reads one book: server pages, a saved copy, or a file on the phone. */
 @Composable
-fun ReaderScreen(source: ReadSource, key: String, c: Connection?) {
+fun ReaderScreen(source: ReadSource, key: String, c: Connection?, mark: Long = 0) {
     val g = graph()
     val nav = LocalNav.current
     val dex = LocalComiDex.current
@@ -185,7 +193,7 @@ fun ReaderScreen(source: ReadSource, key: String, c: Connection?) {
                 Text(s.message, color = dex.readerTextMuted, textAlign = TextAlign.Center)
                 OutlinedButton(onClick = { nav.back() }) { Text("GO BACK") }
             }
-            is ReaderState.Ready -> Reading(s.opened, c)
+            is ReaderState.Ready -> Reading(s.opened, c, mark)
         }
         if (state !is ReaderState.Ready) {
             IconButton(onClick = { nav.back() }, modifier = Modifier.statusBarsPadding().padding(4.dp)) {
@@ -194,6 +202,9 @@ fun ReaderScreen(source: ReadSource, key: String, c: Connection?) {
         }
     }
 }
+
+/** A bookmark or highlight of a text book to go to. [turn] goes up each time, so the same one can be gone to again. */
+internal data class Target(val chapter: Int, val spot: Spot, val turn: Int)
 
 private class Mark(var value: Triple<Int, Boolean, String>, var warned: Boolean = false)
 
@@ -204,7 +215,7 @@ private tailrec fun Context.activity(): Activity? = when (this) {
 }
 
 @Composable
-private fun Reading(o: Opened, c: Connection?) {
+private fun Reading(o: Opened, c: Connection?, openAt: Long) {
     val g = graph()
     val nav = LocalNav.current
     val dex = LocalComiDex.current
@@ -222,6 +233,10 @@ private fun Reading(o: Opened, c: Connection?) {
     var settings by remember { mutableStateOf(false) }
     var jump by remember { mutableStateOf<Int?>(null) }
     var next by remember { mutableStateOf<NextBook?>(null) }
+    val marks = remember(o, c) { if (c != null && o.bookId != null) Marks(o.bookId, c.api, g, g.scope) else null }
+    var markList by remember { mutableStateOf(false) }
+    var target by remember { mutableStateOf<Target?>(null) }
+    var toOpen by rememberSaveable { mutableStateOf(openAt) }
     val isText = o.content is Content.Text
     val count = o.content.count
 
@@ -246,6 +261,14 @@ private fun Reading(o: Opened, c: Connection?) {
         }
     }
 
+    fun goTo(a: Annotation) {
+        if (isText) target = Target(a.page, Spot(a.startBlock, a.startChar), (target?.turn ?: 0) + 1) else jump = a.page.coerceIn(0, count - 1)
+    }
+    LaunchedEffect(marks) {
+        marks?.load()
+        if (toOpen != 0L) marks?.items?.firstOrNull { it.id == toOpen }?.let { goTo(it) }
+        toOpen = 0
+    }
     LaunchedEffect(o) { next = runCatching { o.next() }.getOrNull() }
     LaunchedEffect(o) {
         snapshotFlow { now() }.distinctUntilChanged().drop(1).collectLatest {
@@ -308,7 +331,7 @@ private fun Reading(o: Opened, c: Connection?) {
     Box(Modifier.fillMaxSize()) {
         when (val content = o.content) {
             is Content.Text -> TextView(
-                content, spot, prefs.textScale, loader, jump, book = tablet, landscape = landscape, turn = turn, lowRam = lowRam,
+                content, marks, target, spot, prefs.textScale, loader, jump, book = tablet, landscape = landscape, turn = turn, lowRam = lowRam,
                 onJumped = { jump = null },
                 onSpot = { spot = it; page = it.chapter },
                 onEnd = { atEnd = it },
@@ -317,12 +340,14 @@ private fun Reading(o: Opened, c: Connection?) {
             )
             else -> key(vertical) {
                 if (vertical) {
-                    StripView(content, page, loader, jump, onJumped = { jump = null }, onPage = { page = it }, onEnd = { atEnd = it }, onTap = toggle, end = end)
+                    StripView(content, page, loader, jump, onJumped = { jump = null }, onPage = { page = it; marks?.showing(listOf(it)) }, onEnd = { atEnd = it }, onTap = toggle, end = end)
                 } else {
-                    PagedView(content, rtl, prefs.fit == "width", tablet && landscape, turn, lowRam, page, loader, jump, onJumped = { jump = null }, onPage = { page = it }, onEnd = { atEnd = it }, onTap = toggle, end = end)
+                    PagedView(content, rtl, prefs.fit == "width", tablet && landscape, turn, lowRam, page, loader, jump, onJumped = { jump = null }, onPage = { page = it.first(); marks?.showing(it) }, onEnd = { atEnd = it }, onTap = toggle, end = end)
                 }
             }
         }
+
+        if (marks != null && isText) MarkMenu(marks)
 
         AnimatedVisibility(chrome, modifier = Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
             Row(
@@ -335,6 +360,13 @@ private fun Reading(o: Opened, c: Connection?) {
                     if (o.subtitle.isNotBlank()) {
                         Text(o.subtitle, style = MaterialTheme.typography.bodySmall, color = dex.readerTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                }
+                if (marks?.items != null) {
+                    val on = marks.here != null
+                    IconButton(onClick = { marks.toggleBookmark(page, isText) }) {
+                        Icon(if (on) AppIcons.Bookmark else AppIcons.BookmarkEmpty, contentDescription = if (on) "Remove the bookmark" else "Bookmark", tint = if (on) dex.accentSecondary else dex.readerText)
+                    }
+                    IconButton(onClick = { markList = true }) { Icon(AppIcons.Marks, contentDescription = "Bookmarks and highlights", tint = dex.readerText) }
                 }
                 IconButton(onClick = { settings = true }) {
                     Icon(if (isText) AppIcons.TextSize else AppIcons.Tune, contentDescription = "Reader settings", tint = dex.readerText)
@@ -365,6 +397,9 @@ private fun Reading(o: Opened, c: Connection?) {
         }
     }
 
+    if (markList && marks != null) {
+        MarksSheet(marks, isText, onGo = { markList = false; goTo(it) }, onDismiss = { markList = false })
+    }
     if (settings) {
         ReaderSettings(prefs, isText, o.webtoon, o.rtl, tablet, turn, onChange = { p -> scope.launch { g.session.setReader(p) } }, onDismiss = { settings = false })
     }
@@ -384,7 +419,7 @@ private fun PagedView(
     loader: ImageLoader,
     jump: Int?,
     onJumped: () -> Unit,
-    onPage: (Int) -> Unit,
+    onPage: (List<Int>) -> Unit,
     onEnd: (Boolean) -> Unit,
     onTap: () -> Unit,
     end: @Composable (Modifier) -> Unit,
@@ -404,7 +439,7 @@ private fun PagedView(
         val scope = rememberCoroutineScope()
         LaunchedEffect(pager) {
             snapshotFlow { pager.currentPage }.collect { i ->
-                spreads.getOrNull(i)?.let { pageNow(it.first()) }
+                spreads.getOrNull(i)?.let { pageNow(it) }
                 endNow(i >= spreads.size)
             }
         }
@@ -656,6 +691,8 @@ private fun Zoomable(onTap: (x: Float, width: Float) -> Unit, content: @Composab
 @Composable
 private fun TextView(
     content: Content.Text,
+    marks: Marks?,
+    target: Target?,
     start: TextSpot,
     textScale: Float,
     loader: ImageLoader,
@@ -674,18 +711,30 @@ private fun TextView(
     val count = content.count
     var chapter by rememberSaveable { mutableIntStateOf(start.chapter.coerceIn(0, count - 1)) }
     var restore by remember { mutableFloatStateOf(start.progression) }
+    var at by remember { mutableStateOf<Spot?>(null) }
     val spotNow by rememberUpdatedState(onSpot)
     val endNow by rememberUpdatedState(onEnd)
     LaunchedEffect(jump) {
         if (jump != null) {
             chapter = jump.coerceIn(0, count - 1)
             restore = 0f
+            at = null
             onJumped()
         }
     }
-    val blocks by produceState<List<Block>?>(null, chapter) {
-        value = null
-        value = try {
+    // A bookmark or highlight to show: its chapter opens again, at its line.
+    var turn0 by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(target) {
+        if (target != null) {
+            chapter = target.chapter.coerceIn(0, count - 1)
+            restore = 0f
+            at = target.spot
+            turn0 = target.turn
+        }
+    }
+    // With their chapter, so one chapter's text is never taken for the next one's while that loads.
+    val loaded by produceState<Pair<Int, List<Block>>?>(null, chapter) {
+        value = chapter to try {
             content.chapter(chapter)
         } catch (e: CancellationException) {
             throw e
@@ -694,26 +743,47 @@ private fun TextView(
         }
     }
 
-    key(chapter) {
-        val b = blocks
+    key(chapter, turn0) {
+        val b = loaded?.takeIf { it.first == chapter }?.second
+        LaunchedEffect(b) { if (b != null) marks?.open(chapter, b) }
         if (b == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = dex.readerTextMuted) }
         } else if (book) {
             BookPagesView(
-                b, chapter, count, textScale, content, loader, landscape, restore, turn, lowRam,
+                b, marks, at, chapter, count, textScale, content, loader, landscape, restore, turn, lowRam,
                 onSpot = { progression, atEnd ->
                     spotNow(TextSpot(chapter, progression))
                     endNow(atEnd)
                 },
-                onPrevChapter = { if (chapter > 0) { chapter -= 1; restore = 1f } },
-                onNextChapter = { if (chapter < count - 1) { chapter += 1; restore = 0f } },
+                onPrevChapter = { if (chapter > 0) { chapter -= 1; restore = 1f; at = null } },
+                onNextChapter = { if (chapter < count - 1) { chapter += 1; restore = 0f; at = null } },
                 onTap = onTap,
                 end = end,
             )
         } else {
             val list = rememberLazyListState()
+            val haptic = LocalHapticFeedback.current
+            var here by remember { mutableStateOf<LayoutCoordinates?>(null) }
+            val insets = with(LocalDensity.current) { 88.dp.toPx() }
+            if (marks != null) {
+                LaunchedEffect(b) {
+                    marks.readTop = insets
+                    marks.onPage = { true }
+                    snapshotFlow { list.layoutInfo }.collect {
+                        withFrameNanos {}
+                        marks.refresh()
+                    }
+                }
+            }
             LaunchedEffect(b) {
-                if (restore > 0f && b.isNotEmpty()) list.scrollToItem((restore * b.size).toInt().coerceIn(0, b.size - 1))
+                val spot = at
+                if (spot != null && spot.block < b.size) {
+                    list.scrollToItem(spot.block)
+                    // Down to its line, for a place inside a long paragraph.
+                    withFrameNanos {}
+                    marks?.lineTop(spot)?.let { list.scrollToItem(spot.block, it.roundToInt()) }
+                    at = null
+                } else if (restore > 0f && b.isNotEmpty()) list.scrollToItem((restore * b.size).toInt().coerceIn(0, b.size - 1))
                 restore = 0f
                 snapshotFlow { list.firstVisibleItemIndex to list.canScrollForward }.collect { (first, more) ->
                     val progression = if (!more) 1f else first.toFloat() / b.size.coerceAtLeast(1)
@@ -725,19 +795,21 @@ private fun TextView(
                 state = list,
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 88.dp, bottom = 120.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) },
+                modifier = Modifier.fillMaxSize().onGloballyPositioned { here = it }.pointerInput(marks) {
+                    readText(marks, haptic, { p -> marks?.toArea(here, p) ?: p }) { onTap() }
+                },
             ) {
-                items(b.size) { i -> BlockView(b[i], textScale, content, loader) }
+                items(b.size) { i -> BlockView(b[i], i, marks, textScale, content, loader) }
                 item {
                     Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (chapter < count - 1) {
-                            Button(onClick = { chapter += 1; restore = 0f }, colors = ButtonDefaults.buttonColors(containerColor = dex.accentPrimary, contentColor = dex.textOnAccent)) {
+                            Button(onClick = { chapter += 1; restore = 0f; at = null }, colors = ButtonDefaults.buttonColors(containerColor = dex.accentPrimary, contentColor = dex.textOnAccent)) {
                                 Text("NEXT CHAPTER")
                             }
                         } else {
                             end(Modifier.fillMaxWidth())
                         }
-                        if (chapter > 0) DexButton("PREVIOUS CHAPTER", onClick = { chapter -= 1; restore = 0f }, small = true)
+                        if (chapter > 0) DexButton("PREVIOUS CHAPTER", onClick = { chapter -= 1; restore = 0f; at = null }, small = true)
                     }
                 }
             }
@@ -746,20 +818,36 @@ private fun TextView(
 }
 
 @Composable
-private fun BlockView(block: Block, textScale: Float, content: Content.Text, loader: ImageLoader) {
+private fun BlockView(block: Block, index: Int, marks: Marks?, textScale: Float, content: Content.Text, loader: ImageLoader) {
     val dex = LocalComiDex.current
     fun TextStyle.scaled(): TextStyle {
         val size = if (fontSize.isSpecified) fontSize * textScale else 16.sp * textScale
         val line = if (lineHeight.isSpecified) lineHeight * textScale else size * 1.5f
         return copy(fontSize = size, lineHeight = line, color = dex.readerText)
     }
+    // The marks are drawn behind the words, and the words' places kept for choosing them.
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val marked = if (marks == null) Modifier else Modifier
+        .onGloballyPositioned { c -> marks.place(index, listOf(Piece(index, layout, Offset.Zero, 0f, c.size.height.toFloat())), c) }
+        .drawBehind {
+            val l = layout
+            if (l != null) drawMarks(marks, index, l, dex.info, dex.accentSecondary)
+            else if (marks.bookmarks().any { it.block == index }) drawRibbon(0f, dex.accentSecondary)
+        }
+    DisposableEffect(marks, index) { onDispose { marks?.forget(index) } }
     when (block) {
         is Block.Heading -> Text(
             block.text,
             style = (if (block.level <= 1) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge).scaled(),
-            modifier = Modifier.padding(top = 12.dp),
+            onTextLayout = { layout = it },
+            modifier = Modifier.padding(top = 12.dp).then(marked),
         )
-        is Block.Paragraph -> Text(block.text, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Serif).scaled())
+        is Block.Paragraph -> Text(
+            block.text,
+            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Serif).scaled(),
+            onTextLayout = { layout = it },
+            modifier = marked,
+        )
         is Block.Image -> {
             val model by produceState<Any?>(null, block.src) { value = runCatching { content.image(block.src) }.getOrNull() }
             if (model != null) {
@@ -768,7 +856,7 @@ private fun BlockView(block: Block, textScale: Float, content: Content.Text, loa
                     contentDescription = null,
                     imageLoader = loader,
                     contentScale = ContentScale.FillWidth,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().then(marked),
                 )
             }
         }
