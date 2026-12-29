@@ -29,7 +29,7 @@ formatter drops comments. `check.py` checks this, and the **Android app** workfl
 (`fdroidserver`) so the check also runs `fdroid lint` and `fdroid rewritemeta` on it. What it says:
 
 - **Categories:** Ebook Reader and Reading, both F-Droid categories.
-- **Build:** the `v0.1.1` tag, from `app`, with git submodules, because libarchive (the CBR reader, BSD)
+- **Build:** the `v0.2.0` tag, the first release from this repository, from `app`, with git submodules, because libarchive (the CBR reader, BSD)
   is a submodule built from source with the app. The app pins CMake 3.31.5 (an Android SDK package, installed
   by the `prebuild` line) and NDK r27d (`ndk: 27.3.13750724`); both come from the Android SDK.
 - **Updates:** F-Droid looks for new `vX.Y.Z` tags and reads the version from `app/build.gradle.kts`.
@@ -87,7 +87,7 @@ The merge request goes from your own GitLab account. F-Droid asks that the app's
 to the listing, which the author submitting it covers. Everything can be done in GitLab's web pages; fdroiddata is large, so there's no
 need to clone it.
 
-1. Publish the `v0.1.1` release on GitHub (the **Release** workflow makes it as a draft when the tag is pushed;
+1. Publish the `v0.2.0` release on GitHub (the **Release** workflow makes it as a draft when the tag is pushed;
    see [RELEASING.md](../RELEASING.md)).
 2. Sign in to gitlab.com and fork **fdroid/fdroiddata** (the **Fork** button on its project page).
 3. In your fork, make a branch from `master` named `app.comicscache.android`.
