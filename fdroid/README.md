@@ -32,6 +32,8 @@ formatter drops comments. `check.py` checks this, and the **Android app** workfl
 - **Build:** the `v0.2.0` tag, the first release from this repository, from `app`, with git submodules, because libarchive (the CBR reader, BSD)
   is a submodule built from source with the app. The app pins CMake 3.31.5 (an Android SDK package, installed
   by the `prebuild` line) and NDK r27d (`ndk: 27.3.13750724`); both come from the Android SDK.
+  F-Droid's source scanner rejects archives in the source, so `scandelete` removes libarchive's fuzz-test
+  corpus (`contrib/oss-fuzz/corpus.zip`), which the app doesn't use.
 - **Updates:** F-Droid looks for new `vX.Y.Z` tags and reads the version from `app/build.gradle.kts`.
 - **Listing:** name, summary, description, icon, feature graphic, screenshots and changelogs come from
   `fastlane/metadata/android/` in this repository, so the recipe doesn't repeat them.
@@ -93,6 +95,8 @@ need to clone it.
 3. In your fork, make a branch from `master` named `app.comicscache.android`.
 4. On that branch, add the file `metadata/app.comicscache.android.yml` with exactly the contents of
    `fdroid/app.comicscache.android.yml`, and commit it with the message `New App: app.comicscache.android`.
+   Keep its Unix line endings: fdroiddata's formatter check fails on Windows line endings, so upload the file
+   rather than pasting it from a Windows editor.
    The commit starts your fork's CI pipelines, which check the file and build the app; wait for them to pass.
 5. Open a merge request from that branch to `fdroid/fdroiddata`'s `master`, titled `New App: ComicsCache`, and
    fill in its description and checklist. Reply to the reviewers' questions; they may ask for changes.
